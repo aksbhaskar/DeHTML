@@ -4,6 +4,7 @@ import Header from './Header'
 import Footer from './Footer'
 import TabBar from './TabBar'
 import StatsPanel from './StatsPanel'
+import * as textTools from '../utils/textTools'
 import ToastContainer from './ToastContainer'
 import { ToastProvider, useToast } from '../context/ToastContext'
 
@@ -39,6 +40,23 @@ describe('shared components', () => {
     expect(screen.getAllByText('0').length).toBe(2)
     rerender(<ToastProvider><StatsPanel text="" /></ToastProvider>)
     expect(screen.queryByText('Characters')).not.toBeInTheDocument()
+  })
+
+  it('reuses statistics until the output changes', () => {
+    const count = vi.spyOn(textTools, 'getTextStatistics')
+    try {
+      const panel = text => <ToastProvider><StatsPanel text={text} /></ToastProvider>
+      const { rerender } = render(panel('one two'))
+      count.mockClear()
+      rerender(panel('one two'))
+      expect(count).not.toHaveBeenCalled()
+
+      rerender(panel('one\ntwo'))
+      expect(count).toHaveBeenCalledWith('one\ntwo')
+      expect(screen.getAllByText('2')).toHaveLength(2)
+    } finally {
+      count.mockRestore()
+    }
   })
 
   it('adds and expires a toast', () => {
