@@ -6,6 +6,29 @@ const added = text => ({ type: 'added', text });
 const removed = text => ({ type: 'removed', text });
 
 describe('line diff alignment', () => {
+  it('preserves removal order at the grid limit and lookahead above it', () => {
+    const compare = n => computeTextDiff(
+      ['first', ...Array(n).fill('old'), 'last'].join('\r\n'),
+      ['first', ...Array(n).fill('new'), 'last'].join('\n') + '\n'
+    );
+    expect(compare(999)).toEqual([
+      equal('first'), ...Array(999).fill(removed('old')), ...Array(999).fill(added('new')),
+      equal('last'), { type: 'eof', text: 'Final newline added' }
+    ]);
+    expect(compare(1000).slice(0, 5)).toEqual([
+      equal('first'), removed('old'), added('new'), removed('old'), added('new')
+    ]);
+  });
+
+  it('retains an interior match visible only after whitespace normalization', () => {
+    const before = [...Array(36).fill('old'), 'keep\tthis', 'end 1'].join('\n');
+    const after = ['start 2', ' keep this ', ...Array(40).fill('new')].join('\n');
+    expect(computeTextDiff(before, after, true)).toEqual([
+      ...Array(36).fill(removed('old')), added('start 2'), equal('keep\tthis'),
+      removed('end 1'), ...Array(40).fill(added('new'))
+    ]);
+  });
+
   it('keeps repeated blocks aligned after multiple adjacent insertions', () => {
     expect(computeTextDiff(
       'start\nrepeat\nkeep\nrepeat\nend',

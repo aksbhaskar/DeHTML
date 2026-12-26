@@ -28,6 +28,17 @@ function normalizeLine(line, ignoreWhitespace) {
 
 const MAX_DIFF_CELLS = 1_000_000;
 
+function shareLine(before, after, start, beforeEnd, afterEnd) {
+  // Both ranges start after the common prefix. Index only the shorter side.
+  const [shorter, longer] = beforeEnd <= afterEnd ? [before, after] : [after, before];
+  const keys = new Set(shorter.slice(start, Math.min(beforeEnd, afterEnd)));
+  const end = Math.max(beforeEnd, afterEnd);
+  for (let k = start; k < end; k += 1) {
+    if (keys.has(longer[k])) return true;
+  }
+  return false;
+}
+
 export function computeTextDiff(original, modified, ignoreWhitespace = false) {
   const before = getLines(original);
   const after = getLines(modified);
@@ -54,7 +65,16 @@ export function computeTextDiff(original, modified, ignoreWhitespace = false) {
   const columns = afterEnd - j;
   const stride = columns + 1;
   const cells = (rows + 1) * stride;
-  const lengths = rows && columns && cells <= MAX_DIFF_CELLS ? new Uint32Array(cells) : null;
+  let lengths = null;
+  if (rows && columns && cells <= MAX_DIFF_CELLS) {
+    // Avoid set overhead for narrow grids. With no matches the grid is all
+    // zeros, so every tie removes an old line before any additions.
+    if (Math.min(rows, columns) >= 32 && !shareLine(beforeKeys, afterKeys, i, beforeEnd, afterEnd)) {
+      while (i < beforeEnd) result.push({ type: 'removed', text: before[i++] });
+    } else {
+      lengths = new Uint32Array(cells);
+    }
+  }
   const beforeStart = i;
   const afterStart = j;
   if (lengths) {
