@@ -5,8 +5,9 @@ import styles from './StatsPanel.module.css';
 
 const StatsPanel = ({ text }) => {
   const { addToast } = useToast();
-  if (!text) return null;
-  const { characters, words, lines } = getTextStatistics(text);
+  const stats = React.useMemo(() => text ? getTextStatistics(text) : null, [text]);
+  if (!stats) return null;
+  const { characters, words, lines } = stats;
 
   const copySummary = async () => {
     try {
